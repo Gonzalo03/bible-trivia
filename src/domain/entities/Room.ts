@@ -15,6 +15,8 @@ export class Room {
     public readonly currentQuestion: Question | null,
     public readonly currentRevealed: string,
     public readonly winnerId: string | null,
+    public readonly currentTargetWord: string = '',
+    public readonly currentOptions: string[] = [],
   ) {}
 
   isMyTurn(playerId: string): boolean {

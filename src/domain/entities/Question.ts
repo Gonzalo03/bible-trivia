@@ -21,6 +21,16 @@ export class Question {
     return normalize(answer) === normalize(this.fullText);
   }
 
+  getHiddenWords(currentRevealed: string): string[] {
+    const fullWords = this.fullText.split(' ');
+    const revWords = currentRevealed.split(' ');
+    return fullWords.filter((_, i) => revWords[i].includes('_'));
+  }
+
+  hasHiddenWords(currentRevealed: string): boolean {
+    return this.getHiddenWords(currentRevealed).length > 0;
+  }
+
   applyReveal(type: RevealType, input: string, currentRevealed: string): { revealed: string; valid: boolean } {
     const full = this.fullText;
     const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

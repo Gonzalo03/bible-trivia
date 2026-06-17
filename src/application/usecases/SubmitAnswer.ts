@@ -1,5 +1,9 @@
-import { IRoomRepository } from '../../domain/repositories/IRoomRepository';
+import { VERSE_GUESS_PENALTY } from '../../domain/game-rules';
 import { logger } from '../../infrastructure/logger/logger';
+import { IDamageService } from '../../domain/services/IDamageService';
+import { IRoomReaderService } from '../../domain/services/IRoomReaderService';
+import { IRoundStateService } from '../../domain/services/IRoundStateService';
+import { ITurnService } from '../../domain/services/ITurnService';
 
 export interface SubmitAnswerResult {
   correct: boolean;
@@ -9,45 +13,38 @@ export interface SubmitAnswerResult {
 }
 
 export class SubmitAnswer {
-  constructor(private readonly rooms: IRoomRepository) {}
+  constructor(
+    private readonly roomReader: IRoomReaderService,
+    private readonly roundState: IRoundStateService,
+    private readonly damage: IDamageService,
+    private readonly turn: ITurnService,
+  ) {}
 
-  async execute(roomId: string, playerId: string, answer: string, hpPenalty: number): Promise<SubmitAnswerResult> {
-    logger.info('[SubmitAnswer] start', { roomId, playerId, answer, hpPenalty });
+  async execute(roomId: string, playerId: string, answer: string): Promise<SubmitAnswerResult> {
+    logger.info('[SubmitAnswer] start', { roomId, playerId });
 
-    const room = await this.rooms.findById(roomId);
-    if (!room) {
-      logger.error('[SubmitAnswer] room not found', { roomId });
-      throw new Error('Sala no encontrada');
-    }
+    const room = await this.roomReader.getRoom(roomId);
     if (!room.currentQuestion) {
-      logger.error('[SubmitAnswer] no current question', { roomId });
       throw new Error('No hay pregunta activa');
     }
     if (!room.isMyTurn(playerId)) {
-      logger.warn('[SubmitAnswer] not player turn', { playerId, currentTurn: room.currentTurn });
       throw new Error('No es tu turno');
     }
 
     const correct = room.currentQuestion.checkAnswer(answer);
     logger.info('[SubmitAnswer] answer checked', { correct });
 
-    const damage = correct ? 0 : hpPenalty;
-    const { newHp, finished, winnerId } = await this.rooms.applyDamage(roomId, playerId, damage);
-    logger.info('[SubmitAnswer] damage applied', { damage, newHp, finished });
+    const penalty = correct ? 0 : VERSE_GUESS_PENALTY;
+    const { newHp, finished, winnerId } = await this.damage.apply(roomId, playerId, penalty);
 
-    if (!finished) {
-      const nextPlayer = room.getNextPlayer(playerId);
-      const questionPayload = correct ? null : room.currentQuestion ? {
-        id: room.currentQuestion.id,
-        fullText: room.currentQuestion.fullText,
-        reference: room.currentQuestion.reference,
-        encryptedText: room.currentQuestion.encryptedText,
-      } : null;
-      await this.rooms.advanceTurn(roomId, nextPlayer, questionPayload);
-      logger.info('[SubmitAnswer] turn advanced', { nextPlayer });
+    if (finished) {
+      return { correct, newHp, finished, winnerId };
     }
 
-    logger.info('[SubmitAnswer] done', { correct, newHp, finished });
+    const nextPlayer = room.getNextPlayer(playerId);
+    const nextState = correct ? null : await this.roundState.refreshTarget(roomId, room.currentRevealed);
+    await this.turn.passTurn(roomId, nextPlayer, nextState);
+
     return { correct, newHp, finished, winnerId };
   }
 }

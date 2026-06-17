@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-Guía para Claude Code (claude.ai/code) al trabajar en este repositorio.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Guía para Claude Code al trabajar en este repositorio.
 
 ## Stack
 
@@ -19,10 +21,13 @@ Guía para Claude Code (claude.ai/code) al trabajar en este repositorio.
 
 ```bash
 pnpm dev                  # Servidor de desarrollo (http://localhost:5173)
-pnpm build                # Build estático a dist/
+pnpm build                # tsc -b + vite build → dist/
+pnpm lint                 # ESLint sobre todo el repo
 pnpm preview              # Servir el build localmente
 BUCKET=mi-bucket ./deploy.sh   # Deploy a S3 (requiere AWS CLI)
 ```
+
+> No hay framework de tests configurado. Si se agrega uno, actualizar esta sección y `package.json`.
 
 Variables de entorno en `.env` (ver [.env.example](.env.example)):
 ```
@@ -168,3 +173,5 @@ Las clases Tailwind como `bg-primary`, `text-text-warm`, `font-serif` salen auto
 `./deploy.sh` con `BUCKET` en env hace `pnpm build` + `aws s3 sync dist/ s3://$BUCKET/ --delete`.
 El bucket debe tener static website hosting habilitado y política pública de lectura.
 Para HTTPS / dominio propio agregar CloudFront + ACM más adelante.
+
+`./toggle-access.sh --open|--closed` togglea Block Public Access del bucket (default `BUCKET=trivia-christ-web`, `REGION=us-east-1`) sin tocar la política. Útil para cerrar el sitio temporalmente sin romper config.

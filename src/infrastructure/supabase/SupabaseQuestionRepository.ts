@@ -16,4 +16,16 @@ export class SupabaseQuestionRepository implements IQuestionRepository {
     logger.info('[QuestionRepo] getRandom ok', { id: question.id, reference: question.reference });
     return question;
   }
+
+  async getAll(): Promise<Question[]> {
+    logger.info('[QuestionRepo] getAll start');
+    const { data, error } = await supabase.from('questions').select('*');
+    if (error || !data) {
+      logger.error('[QuestionRepo] getAll failed', { error });
+      throw new Error('No se pudieron cargar las preguntas');
+    }
+    const questions = data.map((row) => Question.create(row.id, row.full_text, row.reference));
+    logger.info('[QuestionRepo] getAll ok', { count: questions.length });
+    return questions;
+  }
 }

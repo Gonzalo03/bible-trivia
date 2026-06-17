@@ -15,6 +15,7 @@ create table rooms (
   player1_hp int not null default 100,
   player2_hp int not null default 100,
   current_turn uuid not null,
+  -- jsonb shape: { questionId, fullText, reference, encryptedText, targetWord, options[] }
   current_question jsonb,
   current_revealed text default '',
   winner_id uuid,

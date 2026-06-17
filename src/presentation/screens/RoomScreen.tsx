@@ -22,7 +22,7 @@ export default function RoomScreen() {
 
   return (
     <div className="min-h-full flex items-center justify-center p-6">
-      <div className="w-full max-w-md text-center space-y-6">
+      <div className="w-full max-w-md text-center space-y-6 flex flex-col items-center">
         <h1 className="font-serif text-3xl">Esperando al rival</h1>
         {room ? <RoomCodeDisplay code={room.code} /> : <p className="text-text-secondary">Cargando…</p>}
         <p className="text-text-secondary text-sm">

@@ -1,4 +1,4 @@
-import { IRoomRepository } from '../../domain/repositories/IRoomRepository';
+import { ISupabaseRoomLifecycleRepository } from '../../domain/repositories/ISupabaseRoomLifecycleRepository';
 import { IPlayerRepository } from '../../domain/repositories/IPlayerRepository';
 import { Room } from '../../domain/entities/Room';
 import { Player } from '../../domain/entities/Player';
@@ -13,7 +13,7 @@ export interface CreateRoomResult {
 export class CreateRoom {
   constructor(
     private readonly players: IPlayerRepository,
-    private readonly rooms: IRoomRepository,
+    private readonly rooms: ISupabaseRoomLifecycleRepository,
   ) {}
 
   async execute(playerName: string): Promise<CreateRoomResult> {

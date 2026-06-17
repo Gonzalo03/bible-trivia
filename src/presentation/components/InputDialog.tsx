@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface Props {
   open: boolean;
@@ -9,14 +9,8 @@ interface Props {
   onSubmit: (value: string) => void;
 }
 
-export default function InputDialog({ open, title, placeholder, maxLength, onCancel, onSubmit }: Props) {
+function DialogBody({ title, placeholder, maxLength, onCancel, onSubmit }: Omit<Props, 'open'>) {
   const [value, setValue] = useState('');
-
-  useEffect(() => {
-    if (open) setValue('');
-  }, [open]);
-
-  if (!open) return null;
 
   const submit = () => {
     const trimmed = value.trim();
@@ -62,4 +56,9 @@ export default function InputDialog({ open, title, placeholder, maxLength, onCan
       </div>
     </div>
   );
+}
+
+export default function InputDialog({ open, ...rest }: Props) {
+  if (!open) return null;
+  return <DialogBody {...rest} />;
 }

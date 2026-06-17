@@ -3,36 +3,21 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useRoom } from '../hooks/useRoom';
 import { useGameActions } from '../hooks/useGameActions';
 import { session } from '../session';
-import { HP_PENALTIES } from '../../domain/game-rules';
-import { RevealType } from '../../domain/entities/Question';
 import HpBar from '../components/HpBar';
 import VerseDisplay from '../components/VerseDisplay';
+import MultipleChoicePanel from '../components/MultipleChoicePanel';
 import ActionButton from '../components/ActionButton';
 import TurnBanner from '../components/TurnBanner';
 import InputDialog from '../components/InputDialog';
 import { logger } from '../../infrastructure/logger/logger';
 
-type Action = { kind: 'letter' } | { kind: 'word' } | { kind: 'phrase' };
-
-const TITLES: Record<RevealType, string> = {
-  letter: 'Adivina una letra',
-  word: 'Adivina una palabra',
-  phrase: 'Adivina el versículo completo',
-};
-
-const PLACEHOLDERS: Record<RevealType, string> = {
-  letter: 'a',
-  word: 'palabra',
-  phrase: 'escribe el versículo completo…',
-};
-
 export default function GameScreen() {
   const { roomId = '' } = useParams();
   const navigate = useNavigate();
   const playerId = session.getPlayerId(roomId);
-  const { room, roomRef } = useRoom(roomId);
-  const { loadQuestion, revealHint, submitAnswer } = useGameActions(roomId, playerId ?? '', roomRef);
-  const [pending, setPending] = useState<Action | null>(null);
+  const { room } = useRoom(roomId);
+  const { loadQuestion, submitChoice, submitAnswer } = useGameActions(roomId, playerId ?? '');
+  const [verseDialogOpen, setVerseDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -76,20 +61,30 @@ export default function GameScreen() {
   const isMyTurn = room.isMyTurn(playerId);
   const revealed = room.currentRevealed || room.currentQuestion?.encryptedText || '…';
   const reference = room.currentQuestion?.reference ?? '';
+  const options = room.currentOptions;
+  const hasOptions = options.length > 0;
+  const choiceDisabled = !isMyTurn || busy || !room.currentQuestion || !hasOptions;
+  const verseDisabled = !isMyTurn || busy || !room.currentQuestion;
 
-  const handleSubmit = async (value: string) => {
-    if (!pending) return;
+  const handlePickOption = async (option: string) => {
     setBusy(true);
     try {
-      if (pending.kind === 'phrase') {
-        await submitAnswer(value);
-      } else {
-        await revealHint(pending.kind, value);
-      }
+      await submitChoice(option);
     } catch (e) {
-      logger.error('[GameScreen] action failed', { error: String(e) });
+      logger.error('[GameScreen] submitChoice failed', { error: String(e) });
     } finally {
-      setPending(null);
+      setBusy(false);
+    }
+  };
+
+  const handleSubmitVerse = async (value: string) => {
+    setBusy(true);
+    try {
+      await submitAnswer(value);
+    } catch (e) {
+      logger.error('[GameScreen] submitAnswer failed', { error: String(e) });
+    } finally {
+      setVerseDialogOpen(false);
       setBusy(false);
     }
   };
@@ -102,44 +97,37 @@ export default function GameScreen() {
         <HpBar label="Rival" hp={room.getRivalHp(playerId)} align="right" />
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 flex flex-col gap-6">
         {room.currentQuestion ? (
           <VerseDisplay revealed={revealed} reference={reference} />
         ) : (
           <div className="text-center text-text-secondary py-12">Cargando versículo…</div>
         )}
+
+        {hasOptions && (
+          <MultipleChoicePanel
+            options={options}
+            disabled={choiceDisabled}
+            onSelect={handlePickOption}
+          />
+        )}
       </main>
 
-      <footer className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <footer>
         <ActionButton
-          label="Letra"
-          sublabel={`−${HP_PENALTIES.letter} HP si falla`}
-          onClick={() => setPending({ kind: 'letter' })}
-          disabled={!isMyTurn || busy || !room.currentQuestion}
-          variant="secondary"
-        />
-        <ActionButton
-          label="Palabra"
-          sublabel={`−${HP_PENALTIES.word} HP si falla`}
-          onClick={() => setPending({ kind: 'word' })}
-          disabled={!isMyTurn || busy || !room.currentQuestion}
-          variant="secondary"
-        />
-        <ActionButton
-          label="Versículo"
-          sublabel={`−${HP_PENALTIES.phrase} HP si falla`}
-          onClick={() => setPending({ kind: 'phrase' })}
-          disabled={!isMyTurn || busy || !room.currentQuestion}
+          label="Adivinar versículo completo"
+          sublabel="−50 HP si falla"
+          onClick={() => setVerseDialogOpen(true)}
+          disabled={verseDisabled}
         />
       </footer>
 
       <InputDialog
-        open={pending !== null}
-        title={pending ? TITLES[pending.kind] : ''}
-        placeholder={pending ? PLACEHOLDERS[pending.kind] : ''}
-        maxLength={pending?.kind === 'letter' ? 1 : undefined}
-        onCancel={() => setPending(null)}
-        onSubmit={handleSubmit}
+        open={verseDialogOpen}
+        title="Adivina el versículo completo"
+        placeholder="escribe el versículo completo…"
+        onCancel={() => setVerseDialogOpen(false)}
+        onSubmit={handleSubmitVerse}
       />
     </div>
   );

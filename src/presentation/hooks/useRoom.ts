@@ -23,16 +23,16 @@ export function useRoom(roomId: string) {
       const lostQuestion = roomRef.current?.currentQuestion && !r.currentQuestion;
       if (turnChanged || lostQuestion) {
         logger.info('[useRoom] refetching from source', { roomId, turnChanged, lostQuestion });
-        const fresh = await container.roomRepo.findById(r.id);
+        const fresh = await container.roomLifecycle.findById(r.id);
         if (!cancelledRef.current) updateRoom(fresh ?? r);
       } else {
         if (!cancelledRef.current) updateRoom(r);
       }
     };
 
-    const unsub = container.roomRepo.subscribe(roomId, handleUpdate);
+    const unsub = container.realtimeRoom.subscribe(roomId, handleUpdate);
 
-    container.roomRepo.findById(roomId).then((r) => {
+    container.roomLifecycle.findById(roomId).then((r) => {
       if (r && !cancelledRef.current) updateRoom(r);
     });
 
